@@ -127,6 +127,7 @@ class UI:
                           settings.TEXT_DIM, 100)
 
     # ─── Écran de vainqueur (avec paillettes) ──────────
+    
     def draw_winner(self, surface, winner_name, scores, sparkle_time):
         self._dim(surface)
 
@@ -137,14 +138,20 @@ class UI:
             y = random.randint(0, settings.HEIGHT)
             r = random.randint(1, 3)
             alpha = random.randint(100, 255)
-            sparkle = pygame.Surface((r*2, r*2), pygame.SRCALPHA)
+            sparkle = pygame.Surface((r * 2, r * 2), pygame.SRCALPHA)
             pygame.draw.circle(sparkle, (*settings.SPARKLE, alpha), (r, r), r)
             surface.blit(sparkle, (x, y))
 
         # Trophée
-        self._draw_trophy(surface, settings.WIDTH // 2, settings.HEIGHT // 2 - 140)        # Nom du vainqueur
-        self._center_text(surface, f"{winner_name} GAGNE !", self.font_title,
-                          settings.GOLD, -50)
+        self._draw_trophy(surface, settings.WIDTH // 2, settings.HEIGHT // 2 - 140)
+
+        # Nom du vainqueur (ou égalité)
+        if winner_name == "ÉGALITÉ":
+            self._center_text(surface, "ÉGALITÉ !", self.font_title,
+                              settings.GOLD, -50)
+        else:
+            self._center_text(surface, f"{winner_name} GAGNE !", self.font_title,
+                              settings.GOLD, -50)
 
         # Scores des deux joueurs
         y = 30
@@ -233,3 +240,14 @@ class UI:
         pygame.draw.line(surface, settings.SNAKE_HEAD,
                          (settings.PANEL_W, 0),
                          (settings.PANEL_W, settings.HEIGHT), 3)
+
+
+    # ─── Serpent décoratif pour le menu ────────────────
+    def draw_menu_snake(self, surface, positions):
+        """Dessine un serpent décoratif à partir d'une liste de cellules."""
+        size = settings.GRID_SIZE
+        for i, (col, row) in enumerate(positions):
+            color = settings.SNAKE_HEAD if i == 0 else settings.SNAKE_BODY
+            rect = pygame.Rect(col * size + 1, row * size + 1,
+                               size - 2, size - 2)
+            pygame.draw.rect(surface, color, rect, border_radius=6)

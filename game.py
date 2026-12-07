@@ -5,30 +5,36 @@ import pygame
 import settings
 from snake import Snake
 from food import Food
+from particles import ParticleSystem
 
 
 class GameSession:
     def __init__(self, speed_mode="Normal", x_offset=0,
-                 start_col=None, start_row=None, keys=None):
+                 start_col=None, start_row=None, keys=None,
+                 head_color=None, body_color=None, sounds=None):
         mode = settings.SPEED_MODES[speed_mode]
         self.initial_speed = mode["initial"]
         self.max_speed = mode["max"]
         self.x_offset = x_offset
-        self.keys = keys or {}     # dict {"up","down","left","right"} → codes pygame
+        self.keys = keys or {}
+        self.sounds = sounds
 
-        self.snake = Snake(start_col=start_col, start_row=start_row)
+        self.snake = Snake(start_col=start_col, start_row=start_row,
+                           head_color=head_color, body_color=body_color)
         self.food = Food()
         self.food.spawn(self.snake)
+
+        self.particles = ParticleSystem()
 
         self.score = 0
         self.state = settings.PLAY_PLAYING
         self.move_interval = 1.0 / self.initial_speed
         self.move_timer = 0.0
 
+    # ─── Contrôles ─────────────────────────────────────
     def handle_key(self, key):
         if self.state == settings.PLAY_PLAYING:
             if self.keys:
-                # Mode versus : touches mappées
                 if key == self.keys.get("up"):
                     self.snake.set_direction(settings.UP)
                 elif key == self.keys.get("down"):
@@ -38,7 +44,6 @@ class GameSession:
                 elif key == self.keys.get("right"):
                     self.snake.set_direction(settings.RIGHT)
             else:
-                # Mode solo : WASD + flèches
                 if key in (pygame.K_UP, pygame.K_w):
                     self.snake.set_direction(settings.UP)
                 elif key in (pygame.K_DOWN, pygame.K_s):
@@ -53,7 +58,9 @@ class GameSession:
             if key in (pygame.K_SPACE, pygame.K_p):
                 self.state = settings.PLAY_PLAYING
 
+    # ─── Update ────────────────────────────────────────
     def update(self, dt):
+        self.particles.update(dt)
         if self.state != settings.PLAY_PLAYING:
             return
         self.food.update(dt)
@@ -66,8 +73,19 @@ class GameSession:
         self.snake.move()
         if self.snake.collides_with_wall() or self.snake.collides_with_self():
             self.state = settings.PLAY_OVER
+            if self.sounds:
+                self.sounds.play("death")
+            # burst de mort
+            cx, cy = self.snake.head
+            self.particles.emit(cx, cy, self.x_offset,
+                                color=self.snake.head_color)
             return
         if self.snake.head == self.food.cell:
+            # Particules + son avant de déplacer la pomme
+            fx, fy = self.food.cell
+            self.particles.emit(fx, fy, self.x_offset)
+            if self.sounds:
+                self.sounds.play("eat")
             self.snake.grow()
             self.score += 1
             self._speed_up()
@@ -87,6 +105,7 @@ class GameSession:
         self._draw_grid(surface)
         self.food.draw(surface, x_offset=self.x_offset)
         self._draw_snake(surface)
+        self.particles.draw(surface)
 
     def _draw_grid(self, surface):
         ox = self.x_offset
@@ -101,7 +120,7 @@ class GameSession:
         size = settings.GRID_SIZE
         ox = self.x_offset
         for i, (col, row) in enumerate(self.snake.body):
-            color = settings.SNAKE_HEAD if i == 0 else settings.SNAKE_BODY
+            color = self.snake.head_color if i == 0 else self.snake.body_color
             rect = pygame.Rect(ox + col * size + 1, row * size + 1,
                                size - 2, size - 2)
             pygame.draw.rect(surface, color, rect, border_radius=6)

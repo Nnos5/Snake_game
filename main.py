@@ -2,11 +2,14 @@
 """Navigation entre les scènes du jeu Snake Neon."""
 
 import sys
+import random
 import pygame
 
 import settings
+import storage
 from game import GameSession
 from ui import UI
+from sounds import SoundBank
 
 
 class App:
@@ -16,6 +19,10 @@ class App:
         pygame.display.set_caption(settings.TITLE)
         self.clock = pygame.time.Clock()
         self.ui = UI()
+        self.sounds = SoundBank()
+
+        # Record solo sauvegardé
+        self.best_score = storage.load_best_score()
 
         # État global
         self.scene = settings.SCENE_MENU
@@ -45,6 +52,36 @@ class App:
         self.countdown_timer = 0.0
         self.pending_scene = None
         self._result_kind = "winner"
+        self.new_record = False
+
+        # Serpent décoratif du menu
+        self._init_menu_snake()
+
+    # ─── Serpent décoratif du menu ─────────────────────
+    def _init_menu_snake(self):
+        start_col = random.randint(4, settings.COLS - 8)
+        start_row = random.randint(4, settings.ROWS - 4)
+        self.menu_snake = [(start_col - i, start_row) for i in range(6)]
+        self.menu_snake_dir = random.choice([settings.LEFT, settings.RIGHT])
+        self.menu_snake_timer = 0.0
+
+    def _update_menu_snake(self, dt):
+        self.menu_snake_timer += dt
+        interval = 1.0 / settings.MENU_SNAKE_SPEED
+        if self.menu_snake_timer < interval:
+            return
+        self.menu_snake_timer -= interval
+
+        hx, hy = self.menu_snake[0]
+        dx, dy = self.menu_snake_dir
+        new_head = (hx + dx, hy + dy)
+
+        # Bords → demi-tour
+        if not (0 <= new_head[0] < settings.COLS):
+            self.menu_snake_dir = (-dx, -dy)
+            return
+        self.menu_snake.insert(0, new_head)
+        self.menu_snake.pop()
 
     # ─── Boucle principale ─────────────────────────────
     def run(self):
@@ -127,7 +164,6 @@ class App:
             if self.name_active == 0:
                 self.name_active = 1
             else:
-                # → config des touches du joueur 2
                 self.key_active_index = 0
                 self.key_conflict_msg = None
                 self.scene = settings.SCENE_VERSUS_KEYS
@@ -148,21 +184,16 @@ class App:
             return
 
         if key == pygame.K_RETURN:
-            # Valider seulement si on a fini les 4
             if self.key_active_index >= len(self.key_actions):
                 self._begin_countdown("versus")
             return
 
-        # En cours de mappage
         if self.key_active_index < len(self.key_actions):
             action = self.key_actions[self.key_active_index]
 
-            # Interdit les conflits avec les touches du joueur 1
             if key in self.keys_p1.values():
                 self.key_conflict_msg = "Touche déjà utilisée par Joueur 1 !"
                 return
-
-            # Interdit les doublons dans le mapping joueur 2
             for a, k in self.keys_p2.items():
                 if k == key and a != action:
                     self.key_conflict_msg = "Touche déjà assignée !"
@@ -177,6 +208,7 @@ class App:
         self.countdown_timer = 0.0
         self.pending_scene = mode
         self.scene = settings.SCENE_COUNTDOWN
+        self._last_countdown_label = None
 
     def _countdown_label(self):
         t = self.countdown_timer
@@ -194,28 +226,28 @@ class App:
             self.scene = settings.SCENE_MENU
             self.session = self.session_p1 = self.session_p2 = None
 
-    # ─── Lancement des parties ─────────────────────────
+    # ─── Lancement ─────────────────────────────────────
     def _start_solo(self):
-        self.session = GameSession(self.speed_choice)
+        self.session = GameSession(self.speed_choice, sounds=self.sounds)
         self.two_players = False
         self.scene = settings.SCENE_PLAYING
 
     def _start_versus(self):
-        # Joueur 1 : moitié gauche, démarre à gauche de son panneau
         self.session_p1 = GameSession(
-            self.speed_choice,
-            x_offset=0,
+            self.speed_choice, x_offset=0,
             start_col=settings.COLS // 2 - 2,
             start_row=settings.ROWS // 2,
-            keys=self.keys_p1,
+            keys=self.keys_p1, sounds=self.sounds,
+            head_color=settings.SNAKE_HEAD,
+            body_color=settings.SNAKE_BODY,
         )
-        # Joueur 2 : moitié droite, démarre à droite de son panneau
         self.session_p2 = GameSession(
-            self.speed_choice,
-            x_offset=settings.PANEL_W,
+            self.speed_choice, x_offset=settings.PANEL_W,
             start_col=settings.COLS // 2 + 2,
             start_row=settings.ROWS // 2,
-            keys=self.keys_p2,
+            keys=self.keys_p2, sounds=self.sounds,
+            head_color=settings.SNAKE2_HEAD,
+            body_color=settings.SNAKE2_BODY,
         )
         self.scene = settings.SCENE_PLAYING
 
@@ -247,6 +279,13 @@ class App:
             self.scores["Solo"] = self.session.score
             self.scene = settings.SCENE_RESULT
             self._result_kind = "solo_over"
+            # Mise à jour du record
+            if self.session.score > self.best_score:
+                self.best_score = self.session.score
+                self.new_record = True
+                storage.save_best_score(self.best_score)
+            else:
+                self.new_record = False
 
     def _on_key_result(self, key):
         kind = getattr(self, "_result_kind", "winner")
@@ -259,7 +298,6 @@ class App:
                 self.session = None
             return
 
-        # winner (versus)
         if key == pygame.K_RETURN:
             self._begin_countdown("versus")
         elif key == pygame.K_ESCAPE:
@@ -268,8 +306,15 @@ class App:
 
     # ─── Update ────────────────────────────────────────
     def _update(self, dt):
+        if self.scene == settings.SCENE_MENU:
+            self._update_menu_snake(dt)
+
         if self.scene == settings.SCENE_COUNTDOWN:
             self.countdown_timer += dt
+            label, _ = self._countdown_label()
+            if label != self._last_countdown_label:
+                self._last_countdown_label = label
+                self.sounds.play("go" if label == "GO !" else "beep")
             if self.countdown_timer >= settings.COUNTDOWN_DURATION:
                 if self.pending_scene == "solo":
                     self._start_solo()
@@ -283,7 +328,6 @@ class App:
                     self.session_p1.update(dt)
                 if self.session_p2:
                     self.session_p2.update(dt)
-                # Fin quand les deux sont morts
                 p1_over = self.session_p1 is None or self.session_p1.is_over
                 p2_over = self.session_p2 is None or self.session_p2.is_over
                 if p1_over and p2_over:
@@ -301,7 +345,11 @@ class App:
     def _draw(self):
         if self.scene == settings.SCENE_MENU:
             self.screen.fill(settings.BG_COLOR)
+            self.ui.draw_menu_snake(self.screen, self.menu_snake)
             self.ui.draw_menu(self.screen, self.menu_options, self.menu_index)
+            best = self.ui.font_hint.render(
+                f"Record solo : {self.best_score}", True, settings.GOLD)
+            self.screen.blit(best, (20, settings.HEIGHT - 40))
 
         elif self.scene == settings.SCENE_SPEED:
             self.screen.fill(settings.BG_COLOR)
@@ -343,7 +391,8 @@ class App:
                 if self.session:
                     self.session.draw(self.screen)
                     label = self.ui.font_score.render(
-                        f"Solo   {self.session.score}", True, settings.TEXT_ACCENT)
+                        f"Solo   {self.session.score}   Best {self.best_score}",
+                        True, settings.TEXT_ACCENT)
                     self.screen.blit(label, (20, 15))
                     if self.session.state == settings.PLAY_PAUSED:
                         self.ui.draw_pause(self.screen)
@@ -354,22 +403,23 @@ class App:
 
             if kind == "solo_over":
                 score = self.scores.get("Solo", 0)
-                self.ui.draw_game_over(self.screen, score, score, new_record=False)
+                self.ui.draw_game_over(self.screen, score, self.best_score,
+                                       new_record=self.new_record)
             elif kind == "winner":
                 n1, n2 = self.names
                 s1, s2 = self.scores.get(n1, 0), self.scores.get(n2, 0)
-                winner = n1 if s1 > s2 else n2 if s2 > s1 else "ÉGALITÉ"
-                if winner == "ÉGALITÉ":
-                    self.ui.draw_winner(self.screen, "ÉGALITÉ", self.scores,
-                                        self.sparkle_time)
+                if s1 > s2:
+                    winner = n1
+                elif s2 > s1:
+                    winner = n2
                 else:
-                    self.ui.draw_winner(self.screen, winner, self.scores,
-                                        self.sparkle_time)
+                    winner = "ÉGALITÉ"
+                self.ui.draw_winner(self.screen, winner, self.scores,
+                                    self.sparkle_time)
 
         pygame.display.flip()
 
     def _draw_versus_hud(self):
-        # Score joueur 1 (à gauche)
         if self.session_p1:
             l1 = self.ui.font_score.render(
                 f"{self.names[0]}   {self.session_p1.score}",
@@ -378,12 +428,10 @@ class App:
             if self.session_p1.is_over:
                 dead = self.ui.font_hint.render("MORT", True, settings.FOOD_COLOR)
                 self.screen.blit(dead, (20, 50))
-
-        # Score joueur 2 (à droite)
         if self.session_p2:
             l2 = self.ui.font_score.render(
                 f"{self.names[1]}   {self.session_p2.score}",
-                True, settings.SNAKE_HEAD)
+                True, settings.SNAKE2_HEAD)
             self.screen.blit(l2, (settings.PANEL_W + 20, 15))
             if self.session_p2.is_over:
                 dead = self.ui.font_hint.render("MORT", True, settings.FOOD_COLOR)

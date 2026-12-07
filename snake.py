@@ -5,9 +5,9 @@ from collections import deque
 import settings
 
 
-
 class Snake:
-    def __init__(self, start_col=None, start_row=None):
+    def __init__(self, start_col=None, start_row=None,
+                 head_color=None, body_color=None):
         if start_col is None:
             start_col = settings.COLS // 2
         if start_row is None:
@@ -16,13 +16,14 @@ class Snake:
         self.body = deque()
         for i in range(settings.INITIAL_LENGTH):
             self.body.append((start_col - i, start_row))
-        ...
 
-        self.direction = settings.RIGHT      # direction actuelle
-        self.next_direction = settings.RIGHT # direction demandée (buffer)
-        self.grow_pending = 0                # nombre de segments à ajouter
+        self.direction = settings.RIGHT
+        self.next_direction = settings.RIGHT
+        self.grow_pending = 0
 
-    # ─── Propriétés utiles ─────────────────────────────
+        self.head_color = head_color or settings.SNAKE_HEAD
+        self.body_color = body_color or settings.SNAKE_BODY
+
     @property
     def head(self):
         return self.body[0]
@@ -31,43 +32,31 @@ class Snake:
     def length(self):
         return len(self.body)
 
-    # ─── Contrôles ─────────────────────────────────────
     def set_direction(self, new_dir):
-        """Change la direction, en interdisant le demi-tour immédiat."""
-        # Un vecteur opposé = (dx, dy) * -1
         opposite = (-self.direction[0], -self.direction[1])
         if new_dir != opposite and new_dir != self.direction:
             self.next_direction = new_dir
 
-    # ─── Mise à jour ───────────────────────────────────
     def move(self):
-        """Avance d'une case dans la direction courante."""
         self.direction = self.next_direction
         hx, hy = self.head
         dx, dy = self.direction
         new_head = (hx + dx, hy + dy)
-
         self.body.appendleft(new_head)
-
-        # Si on doit grandir, on ne retire pas la queue
         if self.grow_pending > 0:
             self.grow_pending -= 1
         else:
             self.body.pop()
 
     def grow(self, amount=1):
-        """Programme la croissance du serpent."""
         self.grow_pending += amount
 
-    # ─── Collisions ────────────────────────────────────
     def collides_with_wall(self):
         hx, hy = self.head
         return not (0 <= hx < settings.COLS and 0 <= hy < settings.ROWS)
 
     def collides_with_self(self):
-        """La tête touche-t-elle le corps ?"""
         return self.head in list(self.body)[1:]
 
     def occupies(self, cell):
-        """Le serpent occupe-t-il cette case ?"""
         return cell in self.body
