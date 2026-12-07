@@ -1,0 +1,19 @@
+# Environnements virtuels 
+venv/
+.venv/
+env/
+ENV/
+
+# Fichiers Python générés (bytecode)
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+
+# Logs et fichiers temporaires
+*.log
+pip-log.txt
