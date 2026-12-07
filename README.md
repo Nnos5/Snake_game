@@ -12,11 +12,11 @@ Un jeu **Snake** moderne en Python/Pygame, avec un design néon, un mode **solo*
 
 | Menu principal | Choix de la difficulté |
 |---|---|
-| ![Menu](screenshots/menu.png) | ![Vitesse](screenshots/vitesse.png) |
+| ![Menu](assets/screenshots/menu.png) | ![Vitesse](assets/screenshots/vitesse.png) |
 
 | Mode Solo | Mode Versus |
 |---|---|
-| ![Solo](screenshots/solo.png) | ![Versus](screenshots/versus.png) |
+| ![Solo](assets/screenshots/solo.png) | ![Versus](assets/screenshots/versus.png) |
 
 ---
 
