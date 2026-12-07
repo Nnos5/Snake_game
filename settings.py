@@ -1,15 +1,32 @@
+import pygame
+
 # settings.py
 """Configuration globale du jeu Snake Neon."""
 
 # ─── Fenêtre ───────────────────────────────────────────
-WIDTH, HEIGHT = 800, 600
-TITLE = "Snake Neon 🐍"
+PANEL_W, PANEL_H = 800, 600          # taille d'un côté
+WIDTH, HEIGHT = PANEL_W * 2, PANEL_H # fenêtre doublée pour le versus
+TITLE = "Snake Nnos "
 FPS = 60
 
-# ─── Grille ────────────────────────────────────────────
-GRID_SIZE = 25              # taille d'une cellule en pixels
-COLS = WIDTH // GRID_SIZE   # nombre de colonnes
-ROWS = HEIGHT // GRID_SIZE  # nombre de lignes
+# ─── Grille (par panneau) ──────────────────────────────
+GRID_SIZE = 25
+COLS = PANEL_W // GRID_SIZE
+ROWS = PANEL_H // GRID_SIZE
+
+# ─── Mode versus ───────────────────────────────────────
+VERSUS_KEYS_P1 = {
+    "up":    pygame.K_w,
+    "down":  pygame.K_s,
+    "left":  pygame.K_a,
+    "right": pygame.K_d,
+}
+VERSUS_KEYS_P2_DEFAULT = {
+    "up":    pygame.K_UP,
+    "down":  pygame.K_DOWN,
+    "left":  pygame.K_LEFT,
+    "right": pygame.K_RIGHT,
+}
 
 # ─── Couleurs (palette néon) ───────────────────────────
 # Format (R, G, B)
@@ -40,3 +57,41 @@ UP    = (0, -1)
 DOWN  = (0, 1)
 LEFT  = (-1, 0)
 RIGHT = (1, 0)
+
+# ─── Modes de vitesse ──────────────────────────────────
+SPEED_MODES = {
+    "Lent":   {"initial": 6,  "max": 14, "label": "LENT    ~ ~ ~"},
+    "Normal": {"initial": 8,  "max": 20, "label": "NORMAL  ~ ~ ~"},
+    "Rapide": {"initial": 12, "max": 28, "label": "RAPIDE  ~ ~ ~"},
+}
+SPEED_MODE_NAMES = list(SPEED_MODES.keys())
+
+# ─── États / scènes ────────────────────────────────────
+SCENE_MENU      = "menu"
+SCENE_SPEED     = "speed"
+SCENE_NAMES     = "names"
+SCENE_PLAYING   = "playing"
+SCENE_RESULT    = "result"
+SCENE_VERSUS_KEYS = "versus_keys"
+
+# ─── États internes d'une partie ───────────────────────
+PLAY_PLAYING = "playing"
+PLAY_PAUSED  = "paused"
+PLAY_OVER    = "over"
+
+# ─── Couleurs UI supplémentaires ───────────────────────
+BTN_NORMAL   = (30, 30, 50)
+BTN_SELECTED = (0, 255, 180)
+BTN_TEXT     = (230, 230, 250)
+BTN_TEXT_SEL = (10, 10, 20)
+GOLD         = (255, 215, 0)
+SPARKLE      = (255, 255, 200)
+
+
+# ─── États / scènes ────────────────────────────────────
+SCENE_COUNTDOWN = "countdown"   
+
+# Durée du compte à rebours (secondes) — 3, 2, 1, GO = 3.5s
+COUNTDOWN_DURATION = 3.5
+
+

@@ -5,17 +5,18 @@ from collections import deque
 import settings
 
 
-class Snake:
-    def __init__(self):
-        # Position de départ : au centre de la grille
-        start_x = settings.COLS // 2
-        start_y = settings.ROWS // 2
 
-        # Corps du serpent : deque de (col, row)
-        # La tête est à l'index 0
+class Snake:
+    def __init__(self, start_col=None, start_row=None):
+        if start_col is None:
+            start_col = settings.COLS // 2
+        if start_row is None:
+            start_row = settings.ROWS // 2
+
         self.body = deque()
         for i in range(settings.INITIAL_LENGTH):
-            self.body.append((start_x - i, start_y))
+            self.body.append((start_col - i, start_row))
+        ...
 
         self.direction = settings.RIGHT      # direction actuelle
         self.next_direction = settings.RIGHT # direction demandée (buffer)

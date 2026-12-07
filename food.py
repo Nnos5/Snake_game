@@ -2,14 +2,15 @@
 """Classe Food : la pomme à manger."""
 
 import random
+import math
 import pygame
 import settings
 
 
 class Food:
     def __init__(self):
-        self.cell = (0, 0)       # position en coordonnées de grille
-        self.pulse = 0.0         # phase d'animation pour le "pou pulse"
+        self.cell = (0, 0)
+        self.pulse = 0.0
         self.spawn()
 
     # ─── Apparition ────────────────────────────────────
@@ -25,23 +26,19 @@ class Food:
 
     # ─── Animation ─────────────────────────────────────
     def update(self, dt):
-        """Fait avancer la phase de pulsation."""
         self.pulse += dt * 4.0
-        # On garde pulse dans [0, 2π] pour éviter les dérives
         self.pulse %= 6.28318
 
     # ─── Dessin ────────────────────────────────────────
-    def draw(self, surface):
-        import math
-        cx = self.cell[0] * settings.GRID_SIZE + settings.GRID_SIZE // 2
+    def draw(self, surface, x_offset=0):
+        cx = self.cell[0] * settings.GRID_SIZE + settings.GRID_SIZE // 2 + x_offset
         cy = self.cell[1] * settings.GRID_SIZE + settings.GRID_SIZE // 2
 
-        # Rayon qui pulse entre ~40% et ~55% de la cellule
         base = settings.GRID_SIZE * 0.40
         wave = math.sin(self.pulse) * (settings.GRID_SIZE * 0.08)
         radius = int(base + wave)
 
-        # Halo (surface avec alpha)
+        # Halo
         glow_size = radius * 3
         glow_surf = pygame.Surface((glow_size, glow_size), pygame.SRCALPHA)
         pygame.draw.circle(
@@ -52,9 +49,9 @@ class Food:
         )
         surface.blit(glow_surf, (cx - glow_size // 2, cy - glow_size // 2))
 
-        # Pomme principale
+        # Pomme
         pygame.draw.circle(surface, settings.FOOD_COLOR, (cx, cy), radius)
 
-        # Petit reflet (effet brillant en haut à gauche)
+        # Reflet
         highlight = (cx - radius // 3, cy - radius // 3)
         pygame.draw.circle(surface, (255, 200, 210), highlight, max(2, radius // 4))
